@@ -1,6 +1,7 @@
 package com.evervault.services;
 
 import com.evervault.contracts.*;
+import com.evervault.models.CurveConstants;
 import com.evervault.models.GeneratedSharedKey;
 import com.evervault.models.Secp256r1Constants;
 import com.evervault.utils.Base64Handler;
@@ -40,7 +41,23 @@ public abstract class EncryptionService extends EncryptionServiceCommon implemen
     }
 
     protected boolean isNistCurve(String curveName) {
-        return EcdhCurve.SECP256R1.equalValue(curveName);
+        return EcdhCurve.SECP256R1.equalValue(curveName) || EcdhCurve.SECP384R1.equalValue(curveName);
+    }
+
+    // The parameters for the DER encoding of the ephemeral public key in the KDF. Only used for NIST curves.
+    protected CurveConstants getCurveConstants() {
+        return new Secp256r1Constants();
+    }
+
+    // Whether the encrypted payload starts with metadata, and the AAD is the v2 AAD. When false, the payload is the
+    // plain value and the AAD is the app's compressed public key.
+    protected boolean usesMetadataFormat() {
+        return false;
+    }
+
+    // The low 4 bits of the first byte of the v2 AAD. Only used when usesMetadataFormat() is true.
+    protected int getAadVersionNumber() throws NotImplementedException {
+        throw new NotImplementedException("getAadVersionNumber");
     }
 
     @Override
@@ -77,7 +94,7 @@ public abstract class EncryptionService extends EncryptionServiceCommon implemen
         byte[] padding = {0x00, 0x00, 0x00, 0x01};
         byte[] uncompressedKey = ((BCECPublicKey) keyPair.getPublic()).getQ().getEncoded(false);
 
-        DEREncoder derEncoder = new DEREncoder(new Secp256r1Constants());
+        DEREncoder derEncoder = new DEREncoder(getCurveConstants());
         byte[] encodedPublicKey;
         try {
             encodedPublicKey = derEncoder.publicKeyToDer(uncompressedKey);
@@ -87,6 +104,7 @@ public abstract class EncryptionService extends EncryptionServiceCommon implemen
 
         byte[] concatSecret = Bytes.concat(secret, padding, encodedPublicKey);
 
+        // TODO(P-384): confirm the KDF hash for P-384 with the backend. This uses SHA-256 for every curve.
         SHA256Digest sha256 = new SHA256Digest();
         byte[] hash = new byte[sha256.getDigestSize()];
         sha256.update(concatSecret, 0, concatSecret.length);
@@ -108,7 +126,15 @@ public abstract class EncryptionService extends EncryptionServiceCommon implemen
 
         GCMBlockCipher cipher = new GCMBlockCipher(new AESEngine());
         AEADParameters parameters;
-        if (!isNistCurve) {
+        if (usesMetadataFormat()) {
+            data = Bytes.concat(MetadataEncoder.withOffset(MetadataEncoder.encode(System.currentTimeMillis() / 1000)), data);
+            byte[] aad = Bytes.concat(
+                new byte[] { (byte) ((dataTypeNumber(header) << 4) | getAadVersionNumber()) },
+                generatedEcdhKey,
+                compressedTeamPublicKey
+            );
+            parameters = new AEADParameters(new KeyParameter(sharedKey), DEFAULT_MAC_BIT_SIZE, iv, aad);
+        } else if (!isNistCurve) {
             parameters = new AEADParameters(new KeyParameter(sharedKey), DEFAULT_MAC_BIT_SIZE, iv);
         } else {
             parameters = new AEADParameters(new KeyParameter(sharedKey), DEFAULT_MAC_BIT_SIZE, iv, compressedTeamPublicKey);
@@ -134,5 +160,16 @@ public abstract class EncryptionService extends EncryptionServiceCommon implemen
         );
 
         return formatted;
+    }
+
+    private static int dataTypeNumber(DataHeader header) {
+        switch (header) {
+            case Number:
+                return 1;
+            case Boolean:
+                return 2;
+            default:
+                return 0;
+        }
     }
 }
