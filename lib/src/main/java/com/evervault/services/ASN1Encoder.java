@@ -1,16 +1,16 @@
 package com.evervault.services;
 
 import com.evervault.exceptions.Asn1EncodingException;
-import com.evervault.models.Secp256r1Constants;
+import com.evervault.models.CurveConstants;
 
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.lang.Math;
 
 public class ASN1Encoder {
-    protected final Secp256r1Constants curveConstants;
+    protected final CurveConstants curveConstants;
 
-    public ASN1Encoder(Secp256r1Constants curveConstants) {
+    public ASN1Encoder(CurveConstants curveConstants) {
         this.curveConstants = curveConstants;
     };
 

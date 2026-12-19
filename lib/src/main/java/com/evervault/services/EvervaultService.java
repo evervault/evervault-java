@@ -165,7 +165,7 @@ public abstract class EvervaultService {
 
         try {
             setupKeys(ecdhCurve);
-        } catch (HttpFailureException | InterruptedException | NoSuchAlgorithmException | InvalidKeySpecException | InvalidAlgorithmParameterException | InvalidKeyException | NotPossibleToHandleDataTypeException | MaxRetryReachedException | NoSuchProviderException | NotImplementedException | IOException | Asn1EncodingException e) {
+        } catch (HttpFailureException | InterruptedException | NoSuchAlgorithmException | InvalidKeySpecException | InvalidAlgorithmParameterException | InvalidKeyException | NotPossibleToHandleDataTypeException | MaxRetryReachedException | NoSuchProviderException | NotImplementedException | IOException | Asn1EncodingException | MissingCurveKeyException e) {
             throw new EvervaultException(e);
         }
     }
@@ -214,16 +214,30 @@ public abstract class EvervaultService {
         this.encryptionProvider = encryptionProvider;
     }
 
-    private void setupKeys(EcdhCurve ecdhCurve) throws HttpFailureException, IOException, InterruptedException, NoSuchAlgorithmException, InvalidKeySpecException, InvalidAlgorithmParameterException, InvalidKeyException, NotPossibleToHandleDataTypeException, MaxRetryReachedException, NoSuchProviderException, NotImplementedException, Asn1EncodingException {
+    private void setupKeys(EcdhCurve ecdhCurve) throws HttpFailureException, IOException, InterruptedException, NoSuchAlgorithmException, InvalidKeySpecException, InvalidAlgorithmParameterException, InvalidKeyException, NotPossibleToHandleDataTypeException, MaxRetryReachedException, NoSuchProviderException, NotImplementedException, Asn1EncodingException, MissingCurveKeyException {
         CagePublicKey teamEcdhKey = circuitBreakerProvider.execute(getCageHash, () -> cagePublicKeyFromEndpointProvider.getCagePublicKeyFromEndpoint(getEvervaultApiUrl()));
 
         teamUuid = teamEcdhKey.teamUuid;
 
-        if (ecdhCurve.equals(EcdhCurve.SECP256R1)) {
-            teamKey = ecPublicKeyProvider.getEllipticCurvePublicKeyFrom(teamEcdhKey.ecdhP256Key);
-        } else {
-            teamKey = ecPublicKeyProvider.getEllipticCurvePublicKeyFrom(teamEcdhKey.ecdhKey);
+        String appKey;
+        switch (ecdhCurve) {
+            case SECP256R1:
+                appKey = teamEcdhKey.ecdhP256Key;
+                break;
+            case SECP384R1:
+                appKey = teamEcdhKey.ecdhP384Key;
+                break;
+            default:
+                appKey = teamEcdhKey.ecdhKey;
+                break;
         }
+
+        // Do not fall back to another curve: the caller chose this one.
+        if (appKey == null || appKey.isEmpty()) {
+            throw new MissingCurveKeyException(ecdhCurve.getJwkCurveName());
+        }
+
+        teamKey = ecPublicKeyProvider.getEllipticCurvePublicKeyFrom(appKey);
 
         generateSharedKey();
     }

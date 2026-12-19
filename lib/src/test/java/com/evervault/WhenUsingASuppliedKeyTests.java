@@ -268,10 +268,11 @@ class WhenUsingASuppliedKeyTests {
 
     @Test
     void rejectsAnUnsupportedCurve() {
-        String p384 = JWKS.replace("\"crv\":\"secp256k1\"", "\"crv\":\"P-384\"");
+        String p521 = JWKS.replace("\"crv\":\"secp256k1\"", "\"crv\":\"P-521\"");
 
-        String error = failingToParse(p384, K1_KID);
+        String error = failingToParse(p521, K1_KID);
 
+        assertTrue(error.contains("P-521"), error);
         assertTrue(error.contains("P-384"), error);
         assertTrue(error.contains("P-256"), error);
         assertTrue(error.contains("secp256k1"), error);

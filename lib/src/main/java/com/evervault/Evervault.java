@@ -59,7 +59,7 @@ public class Evervault extends EvervaultService {
     }
 
     public Evervault(String appId, String apiKey) throws EvervaultException {
-        this(apiKey, appId, EcdhCurve.SECP256K1, null, false, null, null);
+        this(apiKey, appId, EcdhCurve.DEFAULT, null, false, null, null);
     }
 
     public Evervault(String appId, String apiKey, EcdhCurve ecdhCurve) throws EvervaultException {
@@ -71,7 +71,7 @@ public class Evervault extends EvervaultService {
     }
 
     public Evervault(String appId, String apiKey, Boolean enableOutboundRelay) throws EvervaultException {
-        this(apiKey, appId, EcdhCurve.SECP256K1, null, enableOutboundRelay, null, null);
+        this(apiKey, appId, EcdhCurve.DEFAULT, null, enableOutboundRelay, null, null);
     }
 
     /**

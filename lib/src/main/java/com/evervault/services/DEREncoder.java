@@ -1,13 +1,13 @@
 package com.evervault.services;
 
 import com.evervault.exceptions.Asn1EncodingException;
-import com.evervault.models.Secp256r1Constants;
+import com.evervault.models.CurveConstants;
 import com.evervault.utils.HexHandler;
 
 public class DEREncoder {
-    protected final Secp256r1Constants curveValues;
+    protected final CurveConstants curveValues;
 
-    public DEREncoder(Secp256r1Constants constants) {
+    public DEREncoder(CurveConstants constants) {
         this.curveValues = constants;
     }
 
